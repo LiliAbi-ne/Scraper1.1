@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Scraply API</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @keyframes gradient {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        body {
+            background: linear-gradient(-45deg, #0f172a, #1e1b4b, #09090b, #312e81);
+            background-size: 400% 400%;
+            animation: gradient 15s ease infinite;
+        }
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        /* Ocultar elementos suavemente */
+        .fade-in { animation: fadeIn 0.3s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: rgba(0,0,0,0.2); }
+        ::-webkit-scrollbar-thumb { background: #4f46e5; border-radius: 4px; }
+    </style>
+</head>
+<body class="text-gray-100 min-h-screen flex flex-col font-sans selection:bg-indigo-500 selection:text-white relative overflow-x-hidden">
+
+    <nav class="w-full p-6 flex justify-between items-center max-w-6xl mx-auto z-50">
+        <div class="flex items-center gap-3">
+            <svg class="h-9 w-9 text-indigo-400 drop-shadow-[0_0_10px_rgba(79,70,229,0.7)]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM13.5 13.5l3-3m0 0l-3-3m3 3H9"></path>
+            </svg>
+            <span class="text-2xl font-bold tracking-wider">Scraply<span class="text-indigo-500">.</span></span>
+        </div>
+        <div class="text-sm text-gray-400 border border-gray-700 rounded-full px-4 py-1">v1.2.0 (Tabbed View)</div>
+    </nav>
+
+    <div class="fixed bottom-0 right-0 w-[500px] h-[500px] pointer-events-none opacity-5 -z-10 transform translate-x-20 translate-y-20">
+        <svg class="w-full h-full text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM13.5 13.5l3-3m0 0l-3-3m3 3H9"></path>
+        </svg>
+    </div>
+
+    <header class="pt-12 pb-8 px-6 text-center z-10">
+        <h1 class="text-4xl md:text-5xl font-extrabold mb-4 tracking-tight">
+            Scraply <span class="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-cyan-400">Visualizer</span>
+        </h1>
+        <p class="text-gray-400 text-lg max-w-2xl mx-auto">
+            Pega el enlace de un producto. Míralo en formato visual o extrae los datos crudos.
+        </p>
+    </header>
+
+    <main class="flex-grow flex flex-col items-center px-4 w-full z-10 pb-12">
+        <div class="w-full max-w-4xl glass-panel rounded-3xl p-6 md:p-10 shadow-2xl">
+            
+            <div class="flex flex-col md:flex-row gap-3 relative z-10">
+                <input id="urlInput" type="url" placeholder="Ej: https://amazon.com/..." 
+                       class="flex-1 bg-gray-900/80 border border-gray-700 text-white rounded-xl px-6 py-4 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all placeholder-gray-500">
+                <button id="scrapeBtn" onclick="startScrape()" class="bg-indigo-600 hover:bg-indigo-500 text-white px-8 py-4 rounded-xl font-semibold shadow-lg shadow-indigo-500/30 transform active:scale-95 transition-all">
+                    Analizar Enlace
+                </button>
+            </div>
+
+            <div id="loading" class="hidden mt-10 flex flex-col items-center justify-center space-y-4">
+                <div class="w-10 h-10 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
+                <p class="text-indigo-400 text-sm font-medium animate-pulse">Extrayendo datos mágicamente...</p>
+            </div>
+            
+            <div id="resultContainer" class="hidden mt-10 fade-in relative z-0">
+                
+                <div class="flex space-x-6 border-b border-gray-700 mb-6 px-2">
+                    <button id="tabVisualBtn" onclick="switchTab('visual')" class="text-indigo-400 font-bold border-b-2 border-indigo-400 pb-3 transition-colors">
+                        Vista de Producto
+                    </button>
+                    <button id="tabJsonBtn" onclick="switchTab('json')" class="text-gray-400 hover:text-gray-200 font-medium pb-3 transition-colors">
+                        Datos Crudos (JSON)
+                    </button>
+                </div>
+
+                <div id="viewVisual" class="flex flex-col md:flex-row gap-8 bg-gray-900/40 p-6 rounded-2xl border border-gray-800">
+                    <div class="w-full md:w-1/3 flex justify-center items-center bg-white/5 rounded-xl p-4">
+                        <img id="resImage" src="" alt="Producto" class="max-w-full h-auto max-h-64 object-contain drop-shadow-2xl rounded">
+                    </div>
+                    <div class="w-full md:w-2/3 flex flex-col justify-center gap-4">
+                        <h2 id="resTitle" class="text-2xl font-bold text-white leading-tight"></h2>
+                        <div class="inline-block bg-green-500/10 text-green-400 border border-green-500/20 px-4 py-2 rounded-lg font-mono text-2xl font-bold w-max">
+                            <span id="resPrice"></span>
+                        </div>
+                        <p id="resDescription" class="text-gray-400 text-sm leading-relaxed line-clamp-4"></p>
+                        <a id="resUrl" href="#" target="_blank" class="text-indigo-400 hover:text-indigo-300 text-sm mt-2 inline-flex items-center gap-1 font-medium w-max">
+                            Ver en la tienda original &rarr;
+                        </a>
+                    </div>
+                </div>
+
+                <div id="viewJson" class="hidden relative">
+                    <button onclick="copyJSON()" id="copyBtn" class="absolute top-4 right-4 text-xs flex items-center gap-1 bg-gray-800 hover:bg-gray-700 text-gray-300 px-3 py-1.5 rounded-md transition-colors border border-gray-700">
+                        <span id="copyText">Copiar JSON</span>
+                    </button>
+                    <pre id="jsonOutput" class="bg-[#0d1117] text-[#56d364] p-6 pt-12 rounded-2xl overflow-x-auto border border-gray-800 font-mono text-sm leading-relaxed shadow-inner"></pre>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <script>
+        let currentJSON = "";
+
+        // Función para cambiar entre pestañas
+        function switchTab(tab) {
+            const viewVisual = document.getElementById('viewVisual');
+            const viewJson = document.getElementById('viewJson');
+            const tabVisualBtn = document.getElementById('tabVisualBtn');
+            const tabJsonBtn = document.getElementById('tabJsonBtn');
+
+            if (tab === 'visual') {
+                viewVisual.classList.remove('hidden');
+                viewJson.classList.add('hidden');
+                
+                tabVisualBtn.classList.replace('text-gray-400', 'text-indigo-400');
+                tabVisualBtn.classList.replace('font-medium', 'font-bold');
+                tabVisualBtn.classList.add('border-b-2', 'border-indigo-400');
+                
+                tabJsonBtn.classList.replace('text-indigo-400', 'text-gray-400');
+                tabJsonBtn.classList.replace('font-bold', 'font-medium');
+                tabJsonBtn.classList.remove('border-b-2', 'border-indigo-400');
+            } else {
+                viewJson.classList.remove('hidden');
+                viewVisual.classList.add('hidden');
+                
+                tabJsonBtn.classList.replace('text-gray-400', 'text-indigo-400');
+                tabJsonBtn.classList.replace('font-medium', 'font-bold');
+                tabJsonBtn.classList.add('border-b-2', 'border-indigo-400');
+                
+                tabVisualBtn.classList.replace('text-indigo-400', 'text-gray-400');
+                tabVisualBtn.classList.replace('font-bold', 'font-medium');
+                tabVisualBtn.classList.remove('border-b-2', 'border-indigo-400');
+            }
+        }
+
+        async function startScrape() {
+            const urlInput = document.getElementById('urlInput');
+            const url = urlInput.value.trim();
+            const container = document.getElementById('resultContainer');
+            const loader = document.getElementById('loading');
+            
+            if(!url) return alert('Por favor, ingresa una URL.');
+
+            // Reiniciar UI
+            container.classList.add('hidden');
+            loader.classList.remove('hidden');
+            urlInput.blur(); // Quitar el foco del input para mejor UX
+            switchTab('visual'); // Siempre volver a la pestaña visual al buscar de nuevo
+
+            try {
+                const response = await fetch('http://localhost:3000/api/scrape', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url })
+                });
+                
+                const data = await response.json();
+                
+                if (!response.ok) throw new Error(data.error || 'Error en el servidor');
+
+                // Llenar datos de la vista Visual
+                document.getElementById('resTitle').textContent = data.title || 'Producto sin título';
+                document.getElementById('resPrice').textContent = data.price || 'Precio no encontrado';
+                document.getElementById('resDescription').textContent = data.description || 'Sin descripción disponible.';
+                document.getElementById('resUrl').href = data.url;
+                
+                // Manejo de la imagen (por si la tienda no tiene)
+                const imgElement = document.getElementById('resImage');
+                imgElement.src = data.image || 'https://via.placeholder.com/300x300/1f2937/a5b4fc?text=Sin+Imagen';
+
+                // Llenar datos de la vista JSON
+                currentJSON = JSON.stringify(data, null, 4);
+                document.getElementById('jsonOutput').textContent = currentJSON;
+                
+                container.classList.remove('hidden');
+            } catch (err) {
+                alert('Hubo un error al procesar la tienda: ' + err.message);
+            } finally {
+                loader.classList.add('hidden');
+            }
+        }
+
+        function copyJSON() {
+            navigator.clipboard.writeText(currentJSON).then(() => {
+                const copyText = document.getElementById('copyText');
+                copyText.textContent = '¡Copiado!';
+                copyText.classList.add('text-green-400');
+                setTimeout(() => {
+                    copyText.textContent = 'Copiar JSON';
+                    copyText.classList.remove('text-green-400');
+                }, 2000);
+            });
+        }
+
+        document.getElementById('urlInput').addEventListener('keypress', e => {
+            if (e.key === 'Enter') startScrape();
+        });
+    </script>
+</body>
+</html>
